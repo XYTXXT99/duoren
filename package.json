@@ -1,0 +1,17 @@
+{
+  "name": "duoren",
+  "type": "module",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@fontsource/ma-shan-zheng": "^6.0.0",
+    "esbuild": "0.25.12"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test.mjs"
+  }
+}

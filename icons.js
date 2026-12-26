@@ -1,0 +1,32 @@
+const base={
+  knife:'M5 20 9 16M5 12l7 7M8 14 19 3c1 4-2 9-8 14M8 18l-2-1',
+  sword:'M5 20 9 16M5 12l7 7M8 14 17 4l4-1-1 4-10 10 M3 21l2 0',
+  spear:'m3 21 13-13m-2-1 7-4-3 7-4-3zm-2 3c2 2 1 5 2 6m0-8c4 5 4 4 6 5',
+  axe:'M4 21 19 5M10 3Q15 8 21 10l-6 7q0-6-11-8Z',
+  bow:'M4 8Q13 5 16 20M4 8l1 11 11 1M6 18 21 3M16 4l5-1-1 5',
+  dual:'m4 20 14-16-3 9-5 4M5 13l6 7m6-6 5-5-2 7-5 4m-2-4 4 5',
+  dart:'m4 21 9-10m-5 1 12-9-6 12zM8 18l-6 0 5-3m1 2 0 5 3-5',
+  hammer:'m5 20 10-11m-5-4 3-3 9 9-4 4L8 6zM4 19l2 2',
+  staff:'M3 20 19 3l2 2L5 22z M6 17l2 2M16 6l2 2',
+  chain:'M11 8l3-3a4 4 0 016 6l-3 3M8 11l-3 3a4 4 0 006 6l3-3M9 15l6-6',
+  health:'M12 21C-7 9 6-1 12 7c6-8 19 2 0 14Z',
+  coins:'M3 12a9 9 0 1018 0 9 9 0 10-18 0zM9.5 9.5h5v5h-5z',
+  help:'M3 12a9 9 0 1018 0 9 9 0 10-18 0zM9.5 9c0-4 6-4 6-1s-3.5 2.5-3.5 5.5m0 3v.4',
+  pause:'M8 5v14M16 5v14',close:'M5 5l14 14M19 5 5 19',
+  retreat:'M20 13H5l6-6m-6 6 6 6M4 4v3M4 19v2',
+  book:'M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14M5 9h4m6 0h4m-14 3h4m6 0h4',
+  back:'M9 4 3 10l6 6M4 10h11q6 0 6 5t-6 5h-3',
+  eye:'M2 12Q12-3 22 12 12 27 2 12Zm7 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+  arrow:'M3 12h17l-6 6m6-6-6-6',
+  mute:'M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6',
+  sound:'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14',
+  shield:'m12 2 8 3v6q0 7-8 11-8-4-8-11V5zM12 6v11',
+  share:'M5 11v9h14v-9M12 15V3M7 8l5-5 5 5',
+  repeat:'M20 10a8 8 0 10-2 8M20 4v6h-6',
+  mark:'m12 2 9 10-9 10-9-10zM8 12l3 3 5-6',
+  step:'M3 12h8m-6 4h4m-3-8h4M13 4l8 8-8 8m-1-12 4 4-4 4',
+  coin:'M2 12 12 2l10 10-10 10zM12 7v10m-4-5h8',
+}
+export function icon(name,n=20){
+ return '<svg class="ico" viewBox="0 0 24 24" height="'+n+'" width="'+n+'" aria-hidden="true" stroke="currentColor" stroke-width="'+(name==='pause'?3:1.65)+'" stroke-linecap="round" stroke-linejoin="round" fill="'+(name==='health'?'currentColor':'none')+'"><path d="'+(base[name]||base.sword)+'"/></svg>'
+}
