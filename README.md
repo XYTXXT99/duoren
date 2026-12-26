@@ -27,7 +27,7 @@
 
 ## 运行与开发
 
-用现代浏览器打开根目录的 `index.html` 即可游玩。所有运行资源都包含在文件内。支持 WebGL 2 的设备显示立体场景，其余设备使用简化的棋子视图。
+用现代浏览器打开根目录的 `index.html` 即可游玩。开启 WebGL 2 时，立体战场所需的资源都包含在文件内。无 WebGL 2 时会从同目录加载由相同模型预渲染的 WebP 场景和动作帧。如果这些图片也不可用，会切换为简化的棋子视图。
 
 开发使用 Node.js 22 或更新版本。
 
@@ -40,3 +40,5 @@ npm run build
 `engine.js` 管理回合与种子，`test.mjs` 测试规则和随机对局。`world.js` 与 `fighters.js` 构造场景和角色，`view.js` 管理镜头、动作和特效。`game.js`、`icons.js`、`game.css` 和 `shell.html` 构成界面。构建后提交新的 `index.html`，由 GitHub Pages 从 main 分支根目录发布。
 
 三维渲染使用 Three.js，书法字体取自 Ma Shan Zheng 的字形子集。第三方许可见 [NOTICES.txt](NOTICES.txt)。
+
+更新角色和场景后，可在安装了 Playwright 与 Chromium 的开发环境中运行 `node frames.cjs` 重新渲染兼容模式图片。可用 `CHROME_PATH` 指定 Chromium 路径。

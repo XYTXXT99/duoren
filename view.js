@@ -1,3 +1,4 @@
+import {Print} from './paper.js'
 import * as T from 'three';
 import {fighter} from './fighters.js';
 import {buildWorld} from './world.js';
@@ -39,7 +40,7 @@ export class Court {
       this.ren.shadowMap.type=T.PCFSoftShadowMap;
       this.cam=new T.OrthographicCamera(-5,5,5,-5,0.05,80);
       this.cam.position.set(0,9,6.5);this.cam.lookAt(0,0,0);
-      this.view.addEventListener('webglcontextlost',e=>{e.preventDefault();this.failed=true;document.body.classList.add('flat');this.redraw()});
+      this.view.addEventListener('webglcontextlost',e=>{e.preventDefault();this.failed=true;document.body.classList.add('flat');this.mount(this.current);this.redraw()});
       this.view.addEventListener('webglcontextrestored',()=>location.reload());
     }catch{this.failed=true;document.body.classList.add('flat')}
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)this.last=0});
@@ -72,7 +73,7 @@ export class Court {
   fromPointer(x,y){return {x:Math.round((x-this.cx)/this.px)+2,z:Math.round((y-this.cy)/this.px/slope)+2}}
   mount(s){
     this.current=s;
-    if(this.failed)return;
+    if(this.failed){this.print??=new Print(this);this.print.set(s);return;}
     const ch=Math.floor(s.stage/3);
     if(this.chapter!==ch){
       if(this.scene)free(this.scene);
@@ -119,6 +120,7 @@ export class Court {
       a.frame(t,u);
       if(u>=1){this.af=null;a.done()}
     }
+    if(this.failed)this.print?.update(t);
     if(!this.failed){if(this.af)this.ren.shadowMap.needsUpdate=true;this.ren.render(this.scene,this.cam)}
   }
   animate(ms,frame){return new Promise(done=>{this.af={ms:ms*(this.fast?.52:1),frame,start:performance.now(),done}})}
@@ -158,6 +160,7 @@ export class Court {
     const ranged=['bow','dart','chain'].includes(s.hero.weapon);
     let hit=false;
     await this.animate(kill?438:395,(t,u)=>{
+      if(this.print)this.print.frame={u,next,target:e};
       if(me){
         const f=ease(clamp((u-(ranged?.3:.06))/(ranged?.67:.59)));
         me.rotation.y=Math.atan2(e.x-s.hero.x,e.z-s.hero.z);
@@ -178,6 +181,7 @@ export class Court {
     const me=this.actors.get('me');
     await this.animate(590,(t,u)=>{
       const v=clamp((u-.32)*1.5);
+      if(this.print)this.print.frame={u,next};
       if(me){
         me.position.lerpVectors(vec(s.hero),vec(next.hero),ease(clamp(u*3)));
         if(u<.32)me.userData.pose?.(t,'walk',u*3);
