@@ -29,20 +29,20 @@ const entries = [
   ['ranged','穿云','隔一格及以上攻击伤害加 4'],
   ['blade','寸劲','攻击身边八格伤害加 3'],
   ['crowd','孤勇','场上每有一名敌人，伤害加 1'],
-  ['heal','吐纳','每战结束恢复 2 点生命'],
+  ['heal','吐纳','每战结束恢复 1 点生命'],
   ['thirst','饮血','每累计斩敌 4 人，恢复 1 点生命'],
   ['life','长生','最大生命加 5，立刻恢复 5 点'],
   ['guard','金钟','每战第一次受伤减免 3 点'],
   ['fog','敛息','本轮连斩 3 人后，收招不受伤害'],
   ['bounty','赏金','每斩一人，额外获得 1 两银子'],
-  ['coin','金刃','每持有 10 两，伤害加 1，至多加 6'],
+  ['coin','金刃','每持有 10 两，伤害加 1，至多加 4'],
   ['brave','定心','每战前两回合伤害加 4'],
   ['edge','倚壁','对场地边缘的目标伤害翻倍'],
   ['last','续命','每战首次受到致命伤时保留 1 点生命'],
 ]
 export const perks = Object.fromEntries(entries.map(([id, name, desc]) => [id, {name, desc}]))
 export const stages = [
-  ['夜雨驿站','先斩枪兵，试着一气夺下五件兵器。'],
+  ['夜雨驿站','看准金圈，连续点选目标再出招。'],
   ['渡口截击','先取重斧破甲，或用两次攻击击破铁卫。'],
   ['铁门关','将军每隔三回合重披铁甲，挥斧扫击身边八格。','铁面将军'],
   ['竹里伏兵','观察飞镖的斜线与弓弩的直线。'],
@@ -115,24 +115,26 @@ export function forecast(s,id){
   if(has(s,'start') && !s.combo) damage+=3
   if(has(s,'crowd')) damage+=s.enemies.length
   if(has(s,'brave') && s.turn<=2) damage+=4
-  if(has(s,'coin')) damage+=Math.min(6,Math.floor(s.coins/10))
+  if(has(s,'coin')) damage+=Math.min(4,Math.floor(s.coins/10))
   if(has(s,'blade') && d===1) damage+=3
   if(has(s,'ranged') && d>=2) damage+=4
   if(has(s,'hunt') && (e.elite||e.boss)) damage+=4
   if(streak) damage+=3
+  if(trial(s)==='duel'&&s.enemies.length===1)damage+=4
   if(has(s,'finish') && s.enemies.length===1) damage*=2
   if(has(s,'red') && s.hero.hp*2<=s.hero.maxHp) damage*=2
   if(has(s,'burst') && (s.combo===1||s.combo===3)) damage*=2
   if(has(s,'edge') && (e.x===0||e.z===0||e.x===4||e.z===4)) damage*=2
   if(e.boss && s.stage===8) damage=Math.max(1,damage-Math.min(s.enemies.length-1,3))
-  if(e.armored && w!=='axe' && !has(s,'pierce') && !streak)
+  if(e.armored && w!=='axe' && !has(s,'pierce') && !streak && !(trial(s)==='guard'&&s.combo>=2))
     damage=w==='dual'?Math.ceil(damage/2):0
+  
   return {damage, kill:damage>=e.hp, breakArmor:e.armored}
 }
 export const threats = s => s.phase!=='fight' ? [] : s.enemies.filter(e=>e.intent.length)
-  .map(e=>({id:e.id,cells:e.intent.map(pos),damage:e.damage}))
+  .map(e=>({id:e.id,cells:e.intent.map(pos),damage:e.damage})).concat(rain(s).length?[{id:"rain",cells:rain(s),damage:2}]:[])
 function rawDamage(s,p){
-  return s.enemies.reduce((n,e)=>n+(e.intent.some(c=>same(c,p)) ? e.damage:0),0)
+  return (rain(s).some(c=>same(c,p))?2:0)+s.enemies.reduce((n,e)=>n+(e.intent.some(c=>same(c,p)) ? e.damage:0),0)
 }
 export function incoming(s,x,z){
   if(s.phase!=='fight'||(has(s,'fog') && s.combo>=3)) return 0
@@ -204,13 +206,13 @@ function endTurn(s,x,z){
 }
 function add(s,p,weapon,role=''){
   const chapter=stages[s.stage].chapter, boss=role==='boss', elite=role==='elite', armored=role==='iron'
-  const hp=boss?[14,26,54,108][chapter]:elite?[6,10,18,29][chapter]:1
+  const hp=boss?[15,32,66,122][chapter]:elite?[6,11,21,32][chapter]:1
   const name=boss?stages[s.stage].boss:armored?'铁卫':(elite?'精锐':'')+names[weapon]
   s.enemies.push({...pos(p),id:String(s.enemies.length+1),hp,maxHp:hp,weapon,name,armored,elite,boss,
     damage:boss?[2,3,3,4][chapter]:elite&&chapter>1?3:elite||armored||weapon==='axe'||weapon==='hammer'?2:1,intent:[]})
 }
 function populate(s){
-  if(!s.stage){
+  if(!s.stage && s.practice){
     move(s.hero,{x:2,z:3})
     add(s,{x:1,z:2},'spear')
     add(s,{x:1,z:0},'bow')
@@ -253,20 +255,52 @@ function populate(s){
     if(chapter<2) troop(pick(roster,rand),'')
   }
 }
+export const trials={
+ open:['初阵','先看兵器范围，再选择连斩路线'],
+ rush:['伏击','每回合前三次击杀各得 1 两赏银'],
+ guard:['铁阵','多一名铁卫，连斩两人后可破甲'],
+ hunt:['追猎','精英多 4 点气血，击杀精英多得 6 两'],
+ storm:['箭雨','偶数回合箭雨覆盖一排，收招时避开红区'],
+ duel:['决斗','最后一个敌人受到的伤害加 4'],
+ blood:['血战','每轮第三次击杀恢复 1 点气血'],
+ boss:['首领','击败守关高手']
+}
+export function trial(s,i=s.stage){
+ if(!i)return 'open'
+ if(i%3===2)return 'boss'
+ const pool=i%3===1?['hunt','storm','guard']:['rush','duel','blood']
+ const order=random(s.seed,i%3,926)
+ const offset=Math.floor(order()*3),dir=order()<.5?1:2
+ return pool[(offset+dir*Math.floor(i/3))%3]
+}
+function rain(s){
+ if(trial(s)!=='storm'||s.turn%2)return []
+ const z=(s.seed+s.turn/2)%5
+ return grid.filter(p=>p.z===z)
+}
 function enter(s){
   Object.assign(s,{phase:'fight',turn:1,spent:false,combo:0,enemies:[],choices:[],shop:[],roll:0,guarded:false,revived:false})
   populate(s)
+  if(trial(s)==='hunt')for(const e of s.enemies)if(e.elite){e.hp+=4;e.maxHp+=4}
+  if(trial(s)==='guard'){
+    const free=grid.filter(p=>!same(p,s.hero)&&!s.enemies.some(e=>same(e,p)))
+    add(s,pick(free,random(s.seed,s.stage,91)),'sword','iron')
+  }
   plan(s)
   return s
 }
-export function start(seed=1){
-  return enter({version:1,seed:seed>>>0,stage:0,hero:{x:2,z:3,hp:12,maxHp:12,weapon:'knife'},
+export function start(seed=1,practice=false){
+  return enter({version:1,practice,seed:seed>>>0,stage:0,hero:{x:2,z:3,hp:12,maxHp:12,weapon:practice?'knife':pick(['knife','spear','staff','dual','axe','sword'],random(seed,0,77))},
     best:0,kills:0,coins:0,perks:[]})
 }
 function draw(s,salt){
   const rand=random(s.seed,s.stage,salt)
   const pool=Object.keys(perks).filter(id=>!has(s,id))
   const result=[]
+  if(salt===2){
+    const tech=pool.filter(id=>['reach','cross','close','sky','step','pierce','sweep','fog','chain','burst'].includes(id))
+    if(tech.length){const id=pick(tech,rand);result.push(id);pool.splice(pool.indexOf(id),1)}
+  }
   while(pool.length && result.length<3){
     const index=Math.floor(rand()*pool.length)
     result.push(pool.splice(index,1)[0])
@@ -292,13 +326,16 @@ function hit(s,e,info){
   s.hero.weapon=e.weapon
   s.enemies=s.enemies.filter(t=>t!==e)
   s.combo++
+  if(trial(s)==='rush'&&s.combo<=3)s.coins++
+  if(trial(s)==='blood'&&s.combo===3)heal(s,1)
+  if(trial(s)==='hunt'&&e.elite)s.coins+=6
   s.kills++
   s.best=Math.max(s.best,s.combo)
   s.coins+=(e.boss?5:e.elite?3:1)+Number(has(s,'bounty'))
   if(has(s,'thirst') && s.kills%4===0) heal(s,1)
   if(!s.enemies.length){
     s.coins+=2
-    if(has(s,'heal')) heal(s,2)
+    if(has(s,'heal')) heal(s,1)
     if(s.stage===stages.length-1) s.phase='win'
     else{
       s.phase='reward'

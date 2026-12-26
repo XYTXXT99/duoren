@@ -1,3 +1,4 @@
+import {trial,trials} from './engine.js'
 import {Court} from './view.js'
 import {icon as I} from './icons.js'
 import {start,act,targets,forecast,threats,legalMoves,incoming,attackCells,weapons,perks,stages} from './engine.js'
@@ -6,10 +7,11 @@ const $=s=>document.querySelector(s)
 const board=$('#board'),hud=$('#hud'),modal=$('#modal')
 const store={get(k,def=null){try{return JSON.parse(localStorage.getItem('dr_v1_'+k)??'null')??def}catch{return def}},
   set(k,v){try{localStorage.setItem('dr_v1_'+k,JSON.stringify(v));return true}catch{return false}}}
-const random=()=>Math.floor(Math.random()*999999)+1
+const random=()=>crypto.getRandomValues(new Uint32Array(1))[0]||1
 const daySeed=()=>Number(new Date(Date.now()+28800000).toISOString().slice(0,10).replaceAll('-',''))
 const challenge=Number(new URLSearchParams(location.search).get('seed'))>>>0
 let state=store.get(challenge?'c'+challenge:'run')
+const guide=!store.get('guided')&&!state?.kills&&!store.get('best',0)
 if(state?.version!==1||!stages[state.stage]||!state.hero?.weapon)state=start(challenge||random())
 let silent=store.get('mute',false),fast=store.get('fast',false),best=store.get('best',0)
 let queue=[],watch=false,range=false,retreat=false,spot=null,inspect='',busy=false,dialog='',timer=0,toastId
@@ -56,8 +58,8 @@ function roster(s){
    for(const p of attackCells(s))layout+='<i class="tile reach" style="'+at(p)+'"></i>'
  }
  const danger=threats(s),pending=new Map()
- if(watch||retreat||inspect){
-   for(const a of danger)if(!inspect||a.id===inspect||watch||retreat)
+ if(watch||retreat||inspect||trial(s)==="storm"){
+   for(const a of danger)if(a.id==="rain"||(!inspect||a.id===inspect)&&(watch||retreat||inspect))
     for(const p of a.cells)pending.set(seat(p),p)
    for(const p of pending.values())layout+='<i class="tile danger" style="'+at(p)+'"></i>'
  }
@@ -108,7 +110,9 @@ function status(s){
  if(range)return w.name+' · '+w.desc+'　基础威力 '+w.power
  if(s.spent)return '招式已尽，点收招选择安全位置'
  if(!n)return '暂时够不到敌人，收招移动一步'
- if(!s.stage&&!s.combo&&!s.kills)return '点金圈敌人预演连斩，试试先夺长枪'
+ if(!s.stage&&!s.combo&&!s.kills)return w.name+' · '+w.desc
+ if(trial(s)==='storm'&&s.turn%2===0&&!s.combo)return '箭雨将至 · 收招时避开红区'
+ if(s.turn===1&&!s.combo&&s.stage%3!==2)return trials[trial(s)][1]
  if(s.combo)return s.combo+' 连斩 · 夺得'+w.name+'，还可继续出招'
  if(s.turn===1)return stages[s.stage].desc
  return '点金圈目标预演，或收招调整站位'
@@ -116,12 +120,14 @@ function status(s){
 function render(){
  const s=preview(),live=state.phase==='fight',stage=stages[state.stage],wp=weapons[s.hero.weapon],hp=state.hero
  const progress=state.stage%3
+ $('#stage').dataset.tint=state.seed%3
+ $('#stage').classList.toggle('duel',progress===2)
  const action=queue.length?'execute':retreat?'confirm':'end'
  const text=queue.length?'出招'+(queue.length>1?' ×'+queue.length:''):retreat?'确认落点':'收招'
  const chart=Array.from({length:3},(_,i)=>'<i class="'+(i<progress?'done':i===progress?'now':'')+'"></i>').join('')
- hud.innerHTML='<header><div class="signature"><b>夺刃</b><span>江<br>湖</span></div><div class="level"><small>第'+cn[stage.chapter+1]+'章 · '+chapters[stage.chapter]+'<em>'+chart+'</em></small><strong>'+stage.name+'</strong></div>'+
+ hud.innerHTML='<header><div class="signature"><b>夺刃</b><span>江<br>湖</span></div><button class="level" data-a="route" aria-label="查看关卡"><small>第'+cn[stage.chapter+1]+'章 · '+chapters[stage.chapter]+'<em>'+chart+'</em></small><strong>'+stage.name+'</strong></button>'+
  '<div class="tools"><span class="cash">'+I('coins',18)+state.coins+'</span>'+symbol('sound',silent?'开启音效':'关闭音效',silent?'mute':'sound')+symbol('pause','暂停与设置')+'</div></header>'+
- '<div class="rail"><div class="turn">第 <b>'+state.turn+'</b> 回合</div>'+symbol('watch','查看敌方攻势','eye',watch)+symbol('help','玩法说明')+'</div>'+
+ '<div class="rail"><div class="turn">'+trials[trial(state)][0]+' · 第 <b>'+state.turn+'</b> 回合</div>'+symbol('watch','查看敌方攻势','eye',watch)+symbol('help','玩法说明')+'</div>'+
  '<footer><div class="call">'+(busy?'':'<i></i>')+'<span>'+status(s)+'</span>'+(busy?'':'<i></i>')+'</div>'+
  '<div class="bar"><div class="left"><button data-a="range" aria-label="查看兵器范围" class="weapon '+(range?'on':'')+'">'+I(s.hero.weapon,38)+'</button>'+
  '<div class="stat"><strong>'+wp.name+'</strong><div class="health">'+I('health',14)+'<div class="meter"><i style="width:'+hp.hp/hp.maxHp*100+'%"></i></div><span>'+hp.hp+'<small> / '+hp.maxHp+'</small></span></div></div></div>'+
@@ -189,15 +195,19 @@ function open(name){
    body='<p>把链接交给朋友，从第一战开始挑战同一个随机局。不同的夺刃顺序会影响后续站位。</p><input readonly id="link" aria-label="挑战链接" value="'+seedLink()+'">'
    buttons=job('copy','复制链接','primary')
    break
+ case 'route':
+   title='江湖行程';caption='第 '+(state.stage+1)+' 战 · 共十二战'
+   body=list(stages.map((v,i)=>'<div class="leaf '+(i===state.stage?'hereNow':'')+'"><em>'+(i<state.stage?'✓':i+1)+'</em><span><b>'+v.name+' · '+trials[trial(state,i)][0]+'</b><small>'+(v.boss?v.desc:trials[trial(state,i)][1])+'</small></span></div>'))
+   buttons=job('close','回到战场','primary');break
+ case 'guide':
+   title='初入江湖';caption='夺刃 · 只需三步'
+   body='<div class="how"><b>一　你是白衣侠客</b><p>先点金圈里的敌人。斩敌后，你会跳到他的位置，换上他的兵器。</p><b>二　接着点下一人</b><p>试着把金圈目标连起来。点错了能撤回，点「出招」才真正动手。</p><b>三　避开红区</b><p>够不到人时，点「收招」选安全落点。点左上关名能看本局行程。</p></div>'
+   buttons=job('close','入阵','primary');break
  case 'help':
    title='夺刃要诀';caption='先看兵器，再定顺序'
    body='<div class="how"><b>一　瞄准金圈</b><p>你是白衣侠客。点击金圈目标预演，再点下一人可接招。点「出招」或再点自己确认，出招前可随时撤回。</p><b>二　斩敌换刃</b><p>击杀就会落到敌人脚下，换用他的兵器继续攻击。斧可直接破甲，普通兵器先破甲再斩。精英和首领要看剩余气血。</p><b>三　收招避险</b><p>没能击杀或够不到下一个人时，点「收招」选择邻近空地或原地。避开红区，再确认落点。眼睛图标可随时查看敌方攻势。</p><b>四　临阵变招</b><p>点击左下兵器查看范围。每战后选一门心法，首领战前可花银两补血、买心法。</p></div>'
-   buttons=job('example','首战走法')+job('close','明白了','primary')
+   buttons=job('route','关卡行程')+job('close','明白了','primary')
    break
- case 'example':
-   title='夜雨五连斩';caption='第一战 · 可在出招前自由撤回'
-   body='<p class="tutorial">枪兵 → 弩手 → 斧兵 → 铁卫 → 刀客</p><p>用长枪隔位刺到弩手，夺弩射中右上方斧兵。再用重斧破铁卫的甲，最后夺剑解决刀客。</p>'
-   buttons=job('help','返回')+job('close','去试试','primary');break
  case 'book':
    title='随身心法';caption='本局已习得 '+state.perks.length+' 门'
    body=(state.perks.length?list(state.perks.map(id=>scrollItem(id))):'<p>第一战结束后，从三门心法中选择一门。所有心法只在本局生效。</p>')+'<p>手中兵器 · '+weapons[preview().hero.weapon].name+'</p>'
@@ -210,7 +220,7 @@ function open(name){
    break
  case 'reward':
    title='择一门心法';caption=lv.name+' · '+(state.combo>=2?state.combo+' 连斩破阵':'已破阵');canClose=false
-   body=list(state.choices.map(id=>scrollItem(id,'choose')))+'<p>下一站　'+(state.stage%3===1?'驿馆 · 战前整备':up.name)+'</p>'
+   body=list(state.choices.map(id=>scrollItem(id,'choose')))+'<p>下一站　'+(state.stage%3===1?'驿馆 · 战前整备':up.name+' · '+trials[trial(state,state.stage+1)][1])+'</p>'
    break
  case 'shop':
    title='驿馆';caption='迎战 '+up.boss+' · '+up.name;canClose=false
@@ -251,7 +261,7 @@ function command(a){
   case 'watch':watch=!watch;inspect='';range=false;break
   case 'range':range=!range;inspect='';watch=false;break
   case 'close':closeModal();return
-  case 'help':case 'pause':case 'book':case 'restart':case 'example':case 'weapons':open(a);return
+  case 'route':case 'help':case 'pause':case 'book':case 'restart':case 'example':case 'weapons':open(a);return
   case 'share':case 'shareEnd':case 'copy':share(a==='copy');return
   case 'fast':fast=!fast;court.fast=fast;store.set('fast',fast);open(dialog);return
   case 'sound':silent=!silent;store.set('mute',silent);if(!silent)clickSound('tap');if(dialog)open(dialog);break
@@ -327,4 +337,6 @@ document.addEventListener('keydown',e=>{
  }
 })
 save();refresh()
+if(guide&&state.phase==='fight')open('guide')
+store.set('guided',true)
 requestAnimationFrame(()=>requestAnimationFrame(()=>$('#start').remove()))

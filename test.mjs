@@ -43,8 +43,8 @@ function verify(s){
   }
 }
 function tutorial(){
-  const s=start(47)
-  assert.deepEqual(s,start(47))
+  const s=start(47,true)
+  assert.deepEqual(s,start(47,true))
   const old=copy(s)
   assert.equal(shoot(s,'2'),s)
   assert.equal(end(s,s.enemies[0]),s)
@@ -94,6 +94,10 @@ function tutorial(){
   assert(targets(wall).includes('3'))
 }
 tutorial()
+const openings=Array.from({length:100},(_,i)=>start(i+1))
+assert(openings.every(s=>targets(s).length))
+assert(new Set(openings.map(s=>JSON.stringify(s.enemies))).size>95)
+assert.equal(new Set(openings.map(s=>s.hero.weapon)).size,6)
 function regression(){
   const setup=start(819)
   const staged={...setup,perks:[],choices:['life','cross','close'],phase:'reward',stage:1,coins:70,enemies:[]}
